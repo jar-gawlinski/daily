@@ -38,6 +38,8 @@ details{background:#ead3bd;border-radius:22px}
 blockquote{font-size:1.5rem;text-align:center;padding:24px 10px 4px;cursor:pointer}
 cite{display:block;font:.85rem "Avenir Next",system-ui,sans-serif;color:#e8b298;margin-top:6px}
 footer .small{color:#f6e6d3;border-color:#f6e6d355}
+.chart{overflow-x:auto;margin-top:14px;padding:6px;border-radius:14px;background:#24141c}
+svg{display:block;margin:auto;fill:#f6e6d3;font-size:11px;text-anchor:middle}.key{font-size:.75rem;margin-top:4px}
 </style>
 </head>
 <body>
@@ -72,6 +74,23 @@ const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const fmt=(e,v)=>e.type=='reps'?v:e.type=='min'?clock(v):v+'s';
 const day=e=>Math.max(1,num(today())-num(e.start)+1);
 
+function chart(e){
+ const t=num(today()),first=Object.keys(e.log).filter(k=>e.log[k].length).sort()[0];
+ let bars='',days=[];
+ for(let d=Math.max(t-364,Math.min(t,first?num(first):t));d<=t;d++){
+  const k=new Date(d*864e5).toISOString().slice(0,10),n=d-num(e.start)+1;
+  days.push({k,v:(e.log[k]||[]).reduce((a,b)=>a+b,0),g:n>0?n*(e.type=='min'?60:1):0});
+ }
+ const max=Math.max(1,...days.map(x=>Math.max(x.v,x.g)));
+ days.forEach((x,i)=>{
+  const X=i*52,y=120-x.v/max*100,gy=120-x.g/max*100;
+  bars+=`<rect x="${X+13}" y="${y}" width="26" height="${120-y}" rx="5" fill="${x.v>=x.g?'#9cb58c':'#e3a070'}"/>`
+  +(x.g?`<path d="M${X+7} ${gy}h38" stroke="#fff5e8" stroke-width="2.5" stroke-dasharray="5 3"/>`:'')
+  +`<text x="${X+26}" y="${Math.min(y,gy)-5}">${fmt(e,x.v)}</text><text x="${X+26}" y="136">${x.k.slice(8)}/${x.k.slice(5,7)}</text><text x="${X+26}" y="150" opacity=".7">${x.g?'aim '+fmt(e,x.g):''}</text>`;
+ });
+ return `<div class="chart"><svg width="${days.length*52}" height="156" role="img" aria-label="Daily history, done and suggested">${bars}</svg></div><div class="sub key">Bars: done (green = goal met) · Dashes: suggested</div>`;
+}
+
 function render(){
  shown=today();
  $('#date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
@@ -87,9 +106,11 @@ function render(){
   :`<div class="row"><button class="main" data-act="timer">${e.run?'Stop and log <span data-run="'+i+'"></span>':'Start timer'}</button></div>`}
   <form class="row"><input type="number" inputmode="decimal" min="${e.type=='min'?.01:1}" step="${e.type=='min'?'any':1}" placeholder="${unit}" aria-label="Your own number of ${unit}" required><button>Add</button></form>
   <div class="row">${sets.map((v,j)=>`<button class="small" data-del="${j}" aria-label="Remove set of ${fmt(e,v)}">${fmt(e,v)} ×</button>`).join('')}</div>
+  ${chart(e)}
   <div class="row"><button class="small" data-act="day">Change day</button>${e.fixed?'':'<button class="small" data-act="remove">Delete</button>'}</div>
   </section>`}).join('');
  tick();quote();
+ document.querySelectorAll('.chart').forEach(c=>c.scrollLeft=1e6);
 }
 function tick(){
  document.querySelectorAll('[data-run]').forEach(el=>el.textContent=clock((Date.now()-data.ex[el.dataset.run].run)/1000));
