@@ -40,6 +40,7 @@ cite{display:block;font:.85rem "Avenir Next",system-ui,sans-serif;color:#e8b298;
 footer .small{color:#f6e6d3;border-color:#f6e6d355}
 .chart{overflow-x:auto;margin-top:14px;padding:6px;border-radius:14px;background:#24141c}
 svg{display:block;margin:auto;fill:#f6e6d3;font-size:11px;text-anchor:middle}.key{font-size:.75rem;margin-top:4px}
+.total{margin-top:10px}
 </style>
 </head>
 <body>
@@ -91,6 +92,16 @@ function chart(e){
  return `<div class="chart"><svg width="${days.length*52}" height="156" role="img" aria-label="Daily history, done and suggested">${bars}</svg></div><div class="sub key">Bars: done (green = goal met) · Dashes: suggested</div>`;
 }
 
+function sums(e){
+ const t=num(today()),first=Object.keys(e.log).filter(k=>e.log[k].length).sort()[0],from=first?Math.min(t,num(first)):t;
+ const done=Object.values(e.log).flat().reduce((a,b)=>a+b,0);
+ let plan=0;
+ for(let d=from;d<=t;d++)plan+=Math.max(0,d-num(e.start)+1)*(e.type=='min'?60:1);
+ const say=v=>e.type=='reps'?v+(v==1?' rep':' reps'):[[Math.floor(v/3600),'h'],[Math.floor(v/60)%60,'m'],[v%60,'s']].filter(x=>x[0]).map(x=>x.join('')).join(' ')||'0s';
+ const diff=done-plan;
+ return `<div class="sub total"><b>Total done: ${say(done)}</b><br>Planned: ${say(plan)}<br>${diff?say(Math.abs(diff))+(diff>0?' ahead':' behind'):'Right on plan'} since ${new Date(from*864e5).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}</div>`;
+}
+
 function render(){
  shown=today();
  $('#date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
@@ -107,6 +118,7 @@ function render(){
   <form class="row"><input type="number" inputmode="decimal" min="${e.type=='min'?.01:1}" step="${e.type=='min'?'any':1}" placeholder="${unit}" aria-label="Your own number of ${unit}" required><button>Add</button></form>
   <div class="row">${sets.map((v,j)=>`<button class="small" data-del="${j}" aria-label="Remove set of ${fmt(e,v)}">${fmt(e,v)} ×</button>`).join('')}</div>
   ${chart(e)}
+  ${sums(e)}
   <div class="row"><button class="small" data-act="day">Change day</button>${e.fixed?'':'<button class="small" data-act="remove">Delete</button>'}</div>
   </section>`}).join('');
  tick();quote();
